@@ -25,6 +25,24 @@ jobs:
         nompi:
           - ON
           - OFF
+        netcdf:
+          - ON
+        hdf5:
+          - ON
+        include:
+          # one reader only
+          - mpi3: ON
+            nonuma: OFF
+            debug_numa: OFF
+            nompi: OFF
+            netcdf: OFF
+            hdf5: ON
+          - mpi3: ON
+            nonuma: OFF
+            debug_numa: OFF
+            nompi: OFF
+            netcdf: ON
+            hdf5: OFF
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,14 +54,15 @@ jobs:
           sudo apt-get install -y software-properties-common
           sudo add-apt-repository ppa:deadsnakes/ppa
           sudo apt-get update -y
-          sudo apt-get install -y libomp-dev libopenmpi-dev openmpi-bin openmpi-common ninja-build gfortran openmpi-bin openmpi-common libopenmpi-dev libnetcdf-dev libnuma-dev cmake
+          sudo apt-get install -y libomp-dev libopenmpi-dev openmpi-bin openmpi-common ninja-build gfortran openmpi-bin openmpi-common libopenmpi-dev libhdf5-dev libnuma-dev cmake
+          if [ "${{ matrix.netcdf }}" = "ON" ]; then sudo apt-get install -y libnetcdf-dev; fi
           sudo apt-get install -y cxxtest
 
       - name: build
         run: |
           mkdir build
           cd build
-          cmake .. -GNinja -DTESTS=ON -DDEBUG_NUMA=${{matrix.debug_numa}} -DMPI3=${{matrix.mpi3}} -DNOMPI=${{matrix.nompi}} -DNONUMA=${{matrix.nonuma}}
+          cmake .. -GNinja -DTESTS=ON -DDEBUG_NUMA=${{matrix.debug_numa}} -DMPI3=${{matrix.mpi3}} -DNOMPI=${{matrix.nompi}} -DNONUMA=${{matrix.nonuma}} -DNETCDF=${{matrix.netcdf}} -DHDF5=${{matrix.hdf5}}
           ninja
           ctest --rerun-failed --output-on-failure
           cd ..

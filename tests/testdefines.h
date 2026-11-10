@@ -13,7 +13,16 @@
 #define NC_2DSCALE "2dgridscale.nc"
 #define NC_2DCOMPOUND "2dgridcompound.nc"
 #define NC_3D "3dgrid.nc"
+#define NC_CLASSIC1D "1dgridclassic.nc"
+#define NC_2DNONCOORD "2dgridnoncoord.nc"
 #define NC_PERFTEST NC_2D
+
+#define H5_1D "1dgrid.h5"
+#define H5_1DPSEUDO "1dpseudogrid.h5"
+#define H5_2D "2dgrid.h5"
+#define H5_2DSCALE "2dgridscale.h5"
+#define H5_2DCOMPOUND "2dgridcompound.h5"
+#define H5_3D "3dgrid.h5"
 
 #define WIDTH 70
 #define LENGTH 70

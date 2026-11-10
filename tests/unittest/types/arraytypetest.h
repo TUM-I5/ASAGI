@@ -7,16 +7,15 @@
 #include "globaltest.h"
 #include "testdefines.h"
 
-#include "io/netcdfreader.h"
+#include "io/reader.h"
 #include "types/arraytype.h"
 
 class ArrayTypeTest : public CxxTest::TestSuite {
-  io::NetCdfReader* file;
+  io::Reader* file;
 
   public:
   void setUp(void) {
-    file = new io::NetCdfReader("../../" NC_1D, 0);
-    file->open("z");
+    TS_ASSERT_EQUALS(io::openReader("../../" NC_1D, "z", 0, file), asagi::Grid::SUCCESS);
   }
 
   void tearDown(void) { delete file; }

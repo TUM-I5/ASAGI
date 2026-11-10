@@ -87,7 +87,11 @@ set( TestPrepareSources
 add_executable( test_prepare
 	${TestPrepareSources} )
 target_link_libraries( test_prepare
-	NetCDF::NetCDF )
+	${asagiLibs} )
+if( NOT NOMPI )
+	# hdf5.h of a parallel HDF5 includes mpi.h
+	target_link_libraries( test_prepare MPI::MPI_C )
+endif( NOT NOMPI )
 
 # Test that generates the grid files
 add_test( NAME prepare COMMAND test_prepare )

@@ -4,6 +4,10 @@ include(CMakeFindDependencyMacro)
 
 set(_asagi_nompi @NOMPI@)
 
+# Whether ASAGI reads files with NetCDF and with HDF5
+set(asagi_NETCDF @NETCDF@)
+set(asagi_HDF5 @HDF5@)
+
 if (NOT TARGET asagi::asagi)
     set(ASAGI_shared_targets "${CMAKE_CURRENT_LIST_DIR}/asagiSharedTargets.cmake")
     set(ASAGI_static_targets "${CMAKE_CURRENT_LIST_DIR}/asagiStaticTargets.cmake")
@@ -29,10 +33,15 @@ if (NOT TARGET asagi::asagi)
 
     if (_asagi_link STREQUAL "static")
         # The libraries that a static ASAGI uses come with it to the final link
-        set(_asagi_module_path "${CMAKE_MODULE_PATH}")
-        list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/modules")
-        find_dependency(NetCDF)
-        set(CMAKE_MODULE_PATH "${_asagi_module_path}")
+        if (asagi_NETCDF)
+            set(_asagi_module_path "${CMAKE_MODULE_PATH}")
+            list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/modules")
+            find_dependency(NetCDF)
+            set(CMAKE_MODULE_PATH "${_asagi_module_path}")
+        endif()
+        if (asagi_HDF5)
+            find_dependency(HDF5 COMPONENTS C HL)
+        endif()
 
         include(${ASAGI_static_targets})
         add_library(asagi::asagi ALIAS asagi::asagi-static)

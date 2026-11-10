@@ -24,6 +24,8 @@ option( THREADSAFE_COUNTER "Make access counters thread-safe" OFF )
 option( THREADSAFE_MPI "Make MPI calls thread-safe (required for non thread-safe MPI libraries)" ON )
 option( NOMPI "Compile without MPI" OFF )
 option( NONUMA "Compile without NUMA support" OFF )
+option( NETCDF "Read files with NetCDF (netCDF classic and netCDF-4 files)" ON )
+option( HDF5 "Read files with HDF5 (HDF5 and netCDF-4 files)" ON )
 option( TESTS "Enable tests" OFF )
 option( EXAMPLES "Compile examples" OFF )
 option( ROUND_ROBIN "Distribute blocks round robin on nodes" ON )
@@ -160,10 +162,39 @@ if( DEBUG_NUMA )
     add_definitions( -DDEBUG_NUMA )
 endif( DEBUG_NUMA )
 
-# Find netcdf
-find_package( NetCDF REQUIRED )
 # Libraries the ASAGI sources use; they stay out of the interface of the libraries
-set( asagiLibs NetCDF::NetCDF )
+set( asagiLibs "" )
+
+# Libraries to read files with
+if( NOT NETCDF AND NOT HDF5 )
+    message( FATAL_ERROR "ASAGI reads files with NetCDF or HDF5; enable NETCDF, HDF5 or both." )
+endif()
+if( NETCDF )
+    find_package( NetCDF )
+    if( NOT NetCDF_FOUND )
+        message( FATAL_ERROR "NetCDF was not found. Add its prefix to CMAKE_PREFIX_PATH, or set "
+            "NETCDF=OFF to read files with HDF5 only." )
+    endif()
+    add_definitions( -DUSE_NETCDF )
+    list( APPEND asagiLibs NetCDF::NetCDF )
+endif( NETCDF )
+if( HDF5 )
+    # The high-level library has the dimension scales, which hold the coordinates
+    find_package( HDF5 COMPONENTS C HL )
+    if( NOT HDF5_FOUND )
+        message( FATAL_ERROR "HDF5 with its high-level library was not found. Add its prefix to "
+            "CMAKE_PREFIX_PATH, or set HDF5=OFF to read files with NetCDF only." )
+    endif()
+    add_definitions( -DUSE_HDF5 ${HDF5_DEFINITIONS} )
+    include_directories( SYSTEM ${HDF5_INCLUDE_DIRS} )
+    list( APPEND asagiLibs ${HDF5_C_HL_LIBRARIES} ${HDF5_C_LIBRARIES} )
+    if( NOMPI AND HDF5_IS_PARALLEL )
+        # hdf5.h of a parallel HDF5 includes mpi.h
+        find_package( MPI COMPONENTS C REQUIRED )
+        include_directories( SYSTEM ${MPI_C_INCLUDE_DIRS} )
+        list( APPEND asagiLibs ${MPI_C_LIBRARIES} )
+    endif()
+endif( HDF5 )
 
 # Add library include files for all exectuables
 include_directories( ${CMAKE_SOURCE_DIR}/include )
@@ -284,7 +315,10 @@ if( PKG_CONFIG_FOUND )
     set( _PKG_CONFIG_INCLUDEDIR "\${prefix}/include" )
 
     set( _PKG_CONFIG_REQUIRES "" )
-    set( _PKG_CONFIG_REQUIRES_PRIVATE "netcdf" )
+    set( _PKG_CONFIG_REQUIRES_PRIVATE "" )
+    if( NETCDF )
+        set( _PKG_CONFIG_REQUIRES_PRIVATE "netcdf" )
+    endif( NETCDF )
     set( _PKG_CONFIG_CONFLICTS "" )
     set( _PKG_CONFIG_LIBS "${CMAKE_LIBRARY_PATH_FLAG}\${libdir} ${CMAKE_LINK_LIBRARY_FLAG}${asagiOutputName}" )
 
@@ -292,9 +326,18 @@ if( PKG_CONFIG_FOUND )
         set( _PKG_CONFIG_LIBS "${_PKG_CONFIG_LIBS} ${NUMA_LIBRARY}" )
     endif( NOT NONUMA )
     set( _PKG_CONFIG_LIBS_PRIVATE "" )
+    if( HDF5 )
+        # pkg-config takes libraries given by path
+        foreach( _lib ${HDF5_C_HL_LIBRARIES} ${HDF5_C_LIBRARIES} )
+            if( IS_ABSOLUTE "${_lib}" )
+                string( APPEND _PKG_CONFIG_LIBS_PRIVATE " ${_lib}" )
+            endif()
+        endforeach()
+    endif( HDF5 )
     if( THREADS_FOUND )
-        set( _PKG_CONFIG_LIBS_PRIVATE "${CMAKE_THREAD_LIBS_INIT}" )
+        string( APPEND _PKG_CONFIG_LIBS_PRIVATE " ${CMAKE_THREAD_LIBS_INIT}" )
     endif( THREADS_FOUND )
+    string( STRIP "${_PKG_CONFIG_LIBS_PRIVATE}" _PKG_CONFIG_LIBS_PRIVATE )
     set( _PKG_CONFIG_CFLAGS "-I\${includedir}" )
 
     # Where to install the pkg-config file?
@@ -370,10 +413,10 @@ install(
         "${CMAKE_CURRENT_BINARY_DIR}/asagiConfigVersion.cmake"
     DESTINATION ${CONFIG_DESTINATION}
 )
-if( STATIC_LIB )
+if( STATIC_LIB AND NETCDF )
     # The package config finds the libraries of the static library with these modules
     install( FILES CMake/Modules/FindNetCDF.cmake DESTINATION ${CONFIG_DESTINATION}/modules )
-endif( STATIC_LIB )
+endif()
 
 ##### Packaging #####
 include( InstallRequiredSystemLibraries )

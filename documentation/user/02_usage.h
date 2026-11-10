@@ -116,6 +116,18 @@
  * single NetCDF file. In this case the levels must be distinguished by the
  * variable names.
  *
+ * Files in a classic netCDF format (CDF-1, CDF-2, CDF-5) can only be read if
+ * ASAGI was built with NetCDF (see @ref files). <code>nccopy -k nc4</code>
+ * converts them to netCDF-4.
+ *
+ * @section hdf5files HDF5 files
+ *
+ * When built with HDF5, ASAGI also reads HDF5 files that were not written by
+ * NetCDF. The variable is a dataset, given by its name or by its path in the
+ * file. The first dimension scale attached to a dimension of the dataset takes
+ * the role of a coordinate variable. Without a dimension scale, the coordinate
+ * of a cell is its index.
+ *
  * @section multithread Multi-thread support
  *
  * When compiled with <code>THREADSAFE=ON</code> (see section @ref Compilation)
