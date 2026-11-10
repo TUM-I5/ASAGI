@@ -111,9 +111,9 @@ class StructType : public BasicType<T> {
   }
 
   /**
-   * @copydoc BasicType::check(const io::NetCdfReader&)
+   * @copydoc BasicType::check(const io::Reader&)
    */
-  asagi::Grid::Error check(const io::NetCdfReader& file) {
+  asagi::Grid::Error check(const io::Reader& file) {
     unsigned int size = file.getVarSize();
 
     m_lock.lock();
@@ -167,7 +167,7 @@ class StructType : public BasicType<T> {
   /**
    * @copydoc BasicType::load
    */
-  void load(io::NetCdfReader& file, const size_t* offset, const size_t* size, void* buf) const {
+  void load(io::Reader& file, const size_t* offset, const size_t* size, void* buf) const {
     file.getBlock<void>(buf, offset, size);
   }
 

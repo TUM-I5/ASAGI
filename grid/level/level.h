@@ -16,7 +16,7 @@
 #include "utils/logger.h"
 
 #include "grid/constants.h"
-#include "io/netcdfreader.h"
+#include "io/reader.h"
 #include "mpi/mpicomm.h"
 #include "numa/numacomm.h"
 #include "perf/counter.h"
@@ -56,7 +56,7 @@ class Level {
   unsigned int m_typeSize;
 
   /** The file that contains this grid */
-  io::NetCdfReader* m_inputFile;
+  io::Reader* m_inputFile;
 
   /** Total number of dimensions */
   unsigned int m_dims;
@@ -162,9 +162,9 @@ class Level {
 
     asagi::Grid::Error err;
 
-    // Open NetCDF file
-    m_inputFile = new io::NetCdfReader(filename, comm().rank());
-    if ((err = m_inputFile->open(varname)) != asagi::Grid::SUCCESS)
+    // Open the file
+    if ((err = io::openReader(filename, varname, comm().rank(), m_inputFile)) !=
+        asagi::Grid::SUCCESS)
       return err;
 
     m_dims = m_inputFile->dimensions();
@@ -256,7 +256,7 @@ class Level {
   /**
    * @return The input file used for this grid
    */
-  io::NetCdfReader& inputFile() const { return *m_inputFile; }
+  io::Reader& inputFile() const { return *m_inputFile; }
 
   /**
    * @return The number of cells in dimension n

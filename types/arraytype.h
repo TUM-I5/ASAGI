@@ -12,7 +12,7 @@
 #include <mutex>
 
 #include "basictype.h"
-#include "io/netcdfreader.h"
+#include "io/reader.h"
 #include "threads/mutex.h"
 
 namespace types {
@@ -54,9 +54,9 @@ class ArrayType : public BasicType<T> {
   }
 
   /**
-   * @copydoc BasicType::check(const io::NetCdfReader&)
+   * @copydoc BasicType::check(const io::Reader&)
    */
-  asagi::Grid::Error check(const io::NetCdfReader& file) {
+  asagi::Grid::Error check(const io::Reader& file) {
     if (file.getVarSize() % sizeof(T) != 0)
       return asagi::Grid::INVALID_VAR_SIZE;
 
@@ -96,7 +96,7 @@ class ArrayType : public BasicType<T> {
   /**
    * @copydoc BasicType::load
    */
-  void load(io::NetCdfReader& file, const size_t* offset, const size_t* size, void* buf) const {
+  void load(io::Reader& file, const size_t* offset, const size_t* size, void* buf) const {
     file.getBlock<void>(buf, offset, size);
   }
 

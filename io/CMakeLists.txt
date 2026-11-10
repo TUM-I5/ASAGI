@@ -4,7 +4,8 @@
 
 ##### Files #####
 set( ioSources
-	netcdfreader.cpp )
+	netcdfreader.cpp
+	reader.cpp )
 
 ##### Add to library #####
 add_sources( ${ioSources} )

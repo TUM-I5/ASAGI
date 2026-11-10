@@ -7,6 +7,7 @@
 #include "globaltest.h"
 #include "testdefines.h"
 
+#include "io/netcdfreader.h"
 #include "types/arraytype.h"
 
 class ArrayTypeTest : public CxxTest::TestSuite {
@@ -15,7 +16,7 @@ class ArrayTypeTest : public CxxTest::TestSuite {
   public:
   void setUp(void) {
     file = new io::NetCdfReader("../../" NC_1D, 0);
-    file->open();
+    file->open("z");
   }
 
   void tearDown(void) { delete file; }

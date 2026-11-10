@@ -8,7 +8,7 @@
 #define TYPES_BASICTYPE_H
 
 #include "type.h"
-#include "io/netcdfreader.h"
+#include "io/reader.h"
 
 namespace types {
 
@@ -21,14 +21,14 @@ class BasicType : public Type {
   /**
    * Check compatibility of the input file with this type.
    */
-  asagi::Grid::Error check(const io::NetCdfReader& file) { return asagi::Grid::SUCCESS; }
+  asagi::Grid::Error check(const io::Reader& file) { return asagi::Grid::SUCCESS; }
 
   unsigned int size() const { return sizeof(T); }
 
   /**
-   * Loads a block form the netCDF file into the buffer
+   * Loads a block from the file into the buffer
    */
-  void load(io::NetCdfReader& file, const size_t* offset, const size_t* size, void* buf) const {
+  void load(io::Reader& file, const size_t* offset, const size_t* size, void* buf) const {
     file.getBlock<T>(buf, offset, size);
   }
 

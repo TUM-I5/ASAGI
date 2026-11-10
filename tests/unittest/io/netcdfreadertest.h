@@ -19,7 +19,7 @@ class NetCdfReaderTest : public CxxTest::TestSuite {
   public:
   void setUp(void) {
     file3d = new io::NetCdfReader("../../" NC_3D, 0);
-    TS_ASSERT_EQUALS(file3d->open(), asagi::Grid::SUCCESS);
+    TS_ASSERT_EQUALS(file3d->open("z"), asagi::Grid::SUCCESS);
   }
 
   void tearDown(void) { delete file3d; }

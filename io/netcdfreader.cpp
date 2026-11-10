@@ -21,7 +21,7 @@ io::NetCdfReader::NetCdfReader(const char* filename, int rank)
 
 io::NetCdfReader::~NetCdfReader() {
   if (m_file >= 0) {
-    std::lock_guard<threads::Mutex> lock(netcdfLock);
+    std::lock_guard<threads::Mutex> lock(libraryLock);
     nc_close(m_file);
   }
 
@@ -36,7 +36,7 @@ io::NetCdfReader::~NetCdfReader() {
  *  later
  */
 asagi::Grid::Error io::NetCdfReader::open(const char* varname) {
-  std::lock_guard<threads::Mutex> lock(netcdfLock);
+  std::lock_guard<threads::Mutex> lock(libraryLock);
 
   if (nc_open(m_filename.c_str(), NC_NOWRITE, &m_file) != NC_NOERR) {
     // Could not open file
@@ -88,8 +88,3 @@ asagi::Grid::Error io::NetCdfReader::open(const char* varname) {
 
   return asagi::Grid::SUCCESS;
 }
-
-/**
- * Make netCDF accesses thread safe
- */
-threads::Mutex io::NetCdfReader::netcdfLock;

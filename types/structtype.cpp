@@ -6,6 +6,8 @@
 
 #include "structtype.h"
 
+#include <cassert>
+
 /**
  * Creates a struct type
  *
