@@ -113,12 +113,16 @@ if( THREADSAFE_COUNTER )
 endif()
 
 # Use MPI
+set( asagiInterfaceLibs "" )
 if( NOMPI )
 	add_definitions( -DASAGI_NOMPI )
 else( NOMPI )
 	# Find MPI
     find_package( MPI COMPONENTS C REQUIRED )
-    link_libraries(MPI::MPI_C)
+    # asagi.h includes mpi.h, so MPI is part of the interface. In C++, mpi.h may declare the
+    # C++ bindings, which MPI::MPI_CXX links; a project that compiles C only has MPI::MPI_C.
+    set( asagiInterfaceLibs
+        "$<IF:$<TARGET_EXISTS:MPI::MPI_CXX>,MPI::MPI_CXX,$<TARGET_NAME_IF_EXISTS:MPI::MPI_C>>" )
 	
 	# Do not include OpenMPI C++ Bindings
 	add_definitions( -DOMPI_SKIP_MPICXX )
@@ -158,8 +162,8 @@ endif( DEBUG_NUMA )
 
 # Find netcdf
 find_package( NetCDF REQUIRED )
-include_directories( SYSTEM ${NetCDF_INCLUDE_DIRS} )
-set( asagiLibs ${NetCDF_LIBRARY} )
+# Libraries the ASAGI sources use; they stay out of the interface of the libraries
+set( asagiLibs NetCDF::NetCDF )
 
 # Add library include files for all exectuables
 include_directories( ${CMAKE_SOURCE_DIR}/include )
@@ -222,7 +226,10 @@ endif( NOMPI )
 # Libraries (static and shared)
 if( SHARED_LIB )
     add_library( asagi-shared SHARED ${LibSources} )
-    target_link_libraries( asagi-shared ${asagiLibs} )
+    target_link_libraries( asagi-shared PUBLIC ${asagiInterfaceLibs} PRIVATE ${asagiLibs} )
+    if( NOMPI )
+        target_compile_definitions( asagi-shared INTERFACE ASAGI_NOMPI )
+    endif( NOMPI )
     set(asagiTarget asagi-shared)
     set_target_properties( asagi-shared
         PROPERTIES OUTPUT_NAME ${asagiOutputName}
@@ -231,7 +238,11 @@ if( SHARED_LIB )
 endif( SHARED_LIB )
 if( STATIC_LIB )
     add_library( asagi-static STATIC ${LibSources} )
-    target_link_libraries( asagi-static ${asagiLibs} )
+    # The export of a static library keeps the private libraries for the final link
+    target_link_libraries( asagi-static PUBLIC ${asagiInterfaceLibs} PRIVATE ${asagiLibs} )
+    if( NOMPI )
+        target_compile_definitions( asagi-static INTERFACE ASAGI_NOMPI )
+    endif( NOMPI )
     set(asagiTarget asagi-static)
     set_target_properties( asagi-static
         PROPERTIES OUTPUT_NAME ${asagiOutputName}
@@ -276,15 +287,14 @@ if( PKG_CONFIG_FOUND )
     set( _PKG_CONFIG_REQUIRES_PRIVATE "netcdf" )
     set( _PKG_CONFIG_CONFLICTS "" )
     set( _PKG_CONFIG_LIBS "${CMAKE_LIBRARY_PATH_FLAG}\${libdir} ${CMAKE_LINK_LIBRARY_FLAG}${asagiOutputName}" )
-    
-    if( THREADS_FOUND )
-        set( _PKG_CONFIG_LIBS_PRIVAT ${_PKG_CONFIG_LIBS_PRIVAT} ${CMAKE_THREAD_LIBS_INIT} )
-    endif( THREADS_FOUND )
+
     if( NOT NONUMA )
-        set( _PKG_CONFIG_LIBS "${_PKG_CONFIG_LIBS} ${CMAKE_LINK_LIBRARY_FLAG}numa" )
-        set( _PKG_CONFIG_LIBDIRS_PRIVATE ${CMAKE_LIBRARY_PATH_FLAG}${NUMA_LIBRARY_DIR} )
+        set( _PKG_CONFIG_LIBS "${_PKG_CONFIG_LIBS} ${NUMA_LIBRARY}" )
     endif( NOT NONUMA )
-    set( _PKG_CONFIG_LIBS_PRIVATE  "${_PKG_CONFIG_LIBDIRS_PRIVATE} ${_PKG_CONFIG_LIBS_PRIVATE}" )
+    set( _PKG_CONFIG_LIBS_PRIVATE "" )
+    if( THREADS_FOUND )
+        set( _PKG_CONFIG_LIBS_PRIVATE "${CMAKE_THREAD_LIBS_INIT}" )
+    endif( THREADS_FOUND )
     set( _PKG_CONFIG_CFLAGS "-I\${includedir}" )
 
     # Where to install the pkg-config file?
@@ -360,6 +370,10 @@ install(
         "${CMAKE_CURRENT_BINARY_DIR}/asagiConfigVersion.cmake"
     DESTINATION ${CONFIG_DESTINATION}
 )
+if( STATIC_LIB )
+    # The package config finds the libraries of the static library with these modules
+    install( FILES CMake/Modules/FindNetCDF.cmake DESTINATION ${CONFIG_DESTINATION}/modules )
+endif( STATIC_LIB )
 
 ##### Packaging #####
 include( InstallRequiredSystemLibraries )

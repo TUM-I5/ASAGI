@@ -87,7 +87,7 @@ set( TestPrepareSources
 add_executable( test_prepare
 	${TestPrepareSources} )
 target_link_libraries( test_prepare
-	${NetCDF_LIBRARY} )
+	NetCDF::NetCDF )
 
 # Test that generates the grid files
 add_test( NAME prepare COMMAND test_prepare )
