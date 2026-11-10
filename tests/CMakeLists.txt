@@ -168,4 +168,6 @@ add_test_run( FullGrid2DArray test_fullgrid2darray )
 add_test_run( FullGrid2DStruct test_fullgrid2dstruct )
 add_test_run( FullMPINumaGrid2D2 test_fullmpinumagrid2d2 YES 2 )
 
-add_test_run( Fortran2D test_fortran2d NO 2 )
+if( FORTRAN_SUPPORT )
+    add_test_run( Fortran2D test_fortran2d NO 2 )
+endif( FORTRAN_SUPPORT )
