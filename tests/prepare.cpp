@@ -70,8 +70,8 @@ int main() {
   nc_def_var(file, "z", NC_FLOAT, 2, dim, &var);
 
   int varx, vary;
-  nc_def_var(file, "y", NC_FLOAT, 1, &dim[1], &vary);
-  nc_def_var(file, "x", NC_FLOAT, 1, &dim[0], &varx);
+  nc_def_var(file, "y", NC_FLOAT, 1, &dim[0], &vary);
+  nc_def_var(file, "x", NC_FLOAT, 1, &dim[1], &varx);
 
   nc_put_var_float(file, var, reinterpret_cast<float*>(values_2d));
 
