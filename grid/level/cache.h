@@ -37,7 +37,7 @@ class Cache : public Blocked<Type> {
       : Blocked<Type>(comm, numa, type), m_cache(0L) {}
 
   virtual ~Cache() {
-    if (&this->numa() && this->numaDomainId() == 0)
+    if (this->hasNuma() && this->numaDomainId() == 0)
       this->numa().template free<Allocator>(m_cache);
   }
 

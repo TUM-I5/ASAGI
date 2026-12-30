@@ -225,6 +225,11 @@ class Level {
   const mpi::MPIComm& comm() const { return *m_mpiComm; }
 
   /**
+   * @return False if creating the NUMA communicator has failed; do not call numa() then
+   */
+  bool hasNuma() const { return m_numaComm != 0L; }
+
+  /**
    * @return The NUMA communicator
    */
   numa::NumaComm& numa() { return *m_numaComm; }
