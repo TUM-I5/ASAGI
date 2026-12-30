@@ -13,6 +13,15 @@ set( ASAGI_VERSION_MAJOR 1 )
 set( ASAGI_VERSION_MINOR 0 )
 set( ASAGI_VERSION_PATCH 1 )
 
+# Whether ASAGI is built on its own, or as a part of another project (with add_subdirectory). A part
+# leaves the build type, the documentation, and the packages to the project, and is not installed
+# unless the project asks for it.
+if( CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR )
+	set( asagiTopLevel ON )
+else()
+	set( asagiTopLevel OFF )
+endif()
+
 ##### User configuration #####
 option( SHARED_LIB "Compile the shared library" OFF )
 option( STATIC_LIB "Compile the static library" ON )
@@ -30,17 +39,18 @@ option( TESTS "Enable tests" OFF )
 option( EXAMPLES "Compile examples" OFF )
 option( ROUND_ROBIN "Distribute blocks round robin on nodes" ON )
 option( DEBUG_NUMA "Overrides CPU NUMA information (each core gets its own NUMA domain)" OFF )
+option( ASAGI_INSTALL "Install ASAGI" ${asagiTopLevel} )
 
 ##### Default build type #####
-if( NOT CMAKE_BUILD_TYPE )
+if( asagiTopLevel AND NOT CMAKE_BUILD_TYPE )
 	set( CMAKE_BUILD_TYPE "Release" CACHE STRING
 		"Choose the type of build, options are: Debug Release" FORCE )
-endif( NOT CMAKE_BUILD_TYPE )
+endif()
 
 ##### Macros #####
 # Add sources in subdirectories
 macro( add_sources )
-    file( RELATIVE_PATH _relPath "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" )
+    file( RELATIVE_PATH _relPath "${PROJECT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}" )
     foreach( _src ${ARGN} )
         if( _relPath )
             list( APPEND SRCS "${_relPath}/${_src}" )
@@ -79,11 +89,11 @@ set( mainSources
 ##### Other configuration #####
 # Additional cmake modules
 set( CMAKE_MODULE_PATH
-	${CMAKE_MODULE_PATH}
-	${CMAKE_SOURCE_DIR}/CMake/Modules/ )
+	${PROJECT_SOURCE_DIR}/CMake/Modules/
+	${CMAKE_MODULE_PATH} )
 	
 # Configure debugger
-set_property(DIRECTORY PROPERTY COMPILE_DEFINITIONS "DEBUG_PREFIX=\"${CMAKE_PROJECT_NAME} %a %b %d %X\"")
+set_property(DIRECTORY PROPERTY COMPILE_DEFINITIONS "DEBUG_PREFIX=\"${PROJECT_NAME} %a %b %d %X\"")
 set( CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -DDEBUG_LEVEL=0" )
 
 # Enable warnings
@@ -197,13 +207,13 @@ if( HDF5 )
 endif( HDF5 )
 
 # Add library include files for all exectuables
-include_directories( ${CMAKE_SOURCE_DIR}/include )
+include_directories( ${PROJECT_SOURCE_DIR}/include )
 
 # For sub directories
-include_directories( ${CMAKE_SOURCE_DIR} )
+include_directories( ${PROJECT_SOURCE_DIR} )
 
 # Utils
-include_directories( ${CMAKE_SOURCE_DIR}/submodules )
+include_directories( ${PROJECT_SOURCE_DIR}/submodules )
 
 # Add sources in subdirectories
 add_subdirectory( allocator )
@@ -258,6 +268,9 @@ endif( NOMPI )
 if( SHARED_LIB )
     add_library( asagi-shared SHARED ${LibSources} )
     target_link_libraries( asagi-shared PUBLIC ${asagiInterfaceLibs} PRIVATE ${asagiLibs} )
+    target_include_directories( asagi-shared PUBLIC
+        $<INSTALL_INTERFACE:include>
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include> )
     if( NOMPI )
         target_compile_definitions( asagi-shared INTERFACE ASAGI_NOMPI )
     endif( NOMPI )
@@ -271,6 +284,9 @@ if( STATIC_LIB )
     add_library( asagi-static STATIC ${LibSources} )
     # The export of a static library keeps the private libraries for the final link
     target_link_libraries( asagi-static PUBLIC ${asagiInterfaceLibs} PRIVATE ${asagiLibs} )
+    target_include_directories( asagi-static PUBLIC
+        $<INSTALL_INTERFACE:include>
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include> )
     if( NOMPI )
         target_compile_definitions( asagi-static INTERFACE ASAGI_NOMPI )
     endif( NOMPI )
@@ -280,6 +296,9 @@ if( STATIC_LIB )
         VERSION ${ASAGI_VERSION_MAJOR}.${ASAGI_VERSION_MINOR}.${ASAGI_VERSION_PATCH}
         SOVERSION ${ASAGI_VERSION_MAJOR} )
 endif( STATIC_LIB )
+
+# The name under which the package config gives the library to other projects
+add_library( asagi::asagi ALIAS ${asagiTarget} )
 
 ##### Excecutables #####
 # Tests
@@ -298,11 +317,15 @@ endif( NOT NOMPI )
 
 ##### Documentation #####
 # Documentation and examples included in the doc 
-add_subdirectory( documentation )
+if( asagiTopLevel )
+	add_subdirectory( documentation )
+endif( asagiTopLevel )
 
 ##### pkg-config #####
-find_package( PkgConfig )
-if( PKG_CONFIG_FOUND )
+if( ASAGI_INSTALL )
+	find_package( PkgConfig )
+endif( ASAGI_INSTALL )
+if( ASAGI_INSTALL AND PKG_CONFIG_FOUND )
     # Detect private libs and directories
 
     set( _PKG_CONFIG_PROJECT_NAME ${PROJECT_NAME} )
@@ -349,17 +372,18 @@ if( PKG_CONFIG_FOUND )
     
     # Install the pkg file
     install( FILES ${CMAKE_CURRENT_BINARY_DIR}/${_PKG_FILENAME}	DESTINATION lib/pkgconfig )
-endif( PKG_CONFIG_FOUND )
+endif()
 
 ##### Installation #####
+if( NOT ASAGI_INSTALL )
+    return()
+endif( NOT ASAGI_INSTALL )
+
 include(GNUInstallDirs)
 
 set(CONFIG_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/asagi)
 
 if( SHARED_LIB )
-    target_include_directories(asagi-shared PUBLIC
-        $<INSTALL_INTERFACE:include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
     install( TARGETS asagi-shared
         EXPORT asagi-shared-targets 
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -373,9 +397,6 @@ if( SHARED_LIB )
     )
 endif()
 if( STATIC_LIB )
-    target_include_directories(asagi-static PUBLIC
-        $<INSTALL_INTERFACE:include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
     install( TARGETS asagi-static
         EXPORT asagi-static-targets
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -419,6 +440,10 @@ if( STATIC_LIB AND NETCDF )
 endif()
 
 ##### Packaging #####
+if( NOT asagiTopLevel )
+    return()
+endif( NOT asagiTopLevel )
+
 include( InstallRequiredSystemLibraries )
 
 SET(CPACK_PACKAGE_DESCRIPTION_SUMMARY ${CMAKE_PROJECT_NAME})

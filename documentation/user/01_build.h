@@ -103,6 +103,22 @@
  *  <code>[ON]</code>
  * @li <b>TESTS = ON | OFF</b> Compile tests. <code>[OFF]</code>
  * @li <b>EXAMPLES = ON | OFF</b> Compile example programs. <code>[OFF]</code>
+ * @li <b>ASAGI_INSTALL = ON | OFF</b> Install ASAGI.
+ *  <code>[ON, OFF as a part of another project]</code>
+ *
+ * @section part ASAGI as a Part of Another Project
+ *
+ * Another CMake project can build ASAGI together with its own code, without
+ * installing it. The variables above are set as normal variables for that:
+ * @code{.cmake}
+ * set( FORTRAN_SUPPORT OFF )
+ * set( NETCDF OFF )
+ * add_subdirectory( asagi )
+ * target_link_libraries( application asagi::asagi )
+ * @endcode
+ * The project needs the submodule of ASAGI as well
+ * (<code>git submodule update --init --recursive</code>). ASAGI then has no
+ * install rules of its own; <code>ASAGI_INSTALL=ON</code> adds them.
  *
  * @section Tests
  *
