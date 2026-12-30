@@ -8,7 +8,6 @@
 #include "testdefines.h"
 
 #include <algorithm>
-#include <limits>
 
 #undef NDEBUG
 
@@ -43,10 +42,12 @@ class Hdf5ReaderTest : public CxxTest::TestSuite {
       io::Hdf5Reader file(name, 0);
       TS_ASSERT_EQUALS(file.open("z"), asagi::Grid::SUCCESS);
 
-      TS_ASSERT_EQUALS(file.getOffset(0), 0.);
-      TS_ASSERT_EQUALS(file.getScaling(0), 1.);
-      TS_ASSERT_EQUALS(file.getOffset(1), 0.);
-      TS_ASSERT_EQUALS(file.getScaling(1), 1. / (WIDTH - 1));
+      TS_ASSERT_EQUALS(file.getCoordinates(0).size(), static_cast<size_t>(LENGTH));
+      TS_ASSERT_EQUALS(file.getCoordinates(1).size(), static_cast<size_t>(WIDTH));
+      for (int j = 0; j < LENGTH; j++)
+        TS_ASSERT_EQUALS(file.getCoordinates(0)[j], j);
+      for (int i = 0; i < WIDTH; i++)
+        TS_ASSERT_EQUALS(file.getCoordinates(1)[i], static_cast<float>(i * 1.0 / (WIDTH - 1)));
     }
 
     // Dimension scales of netCDF-4 without coordinate variable, and no
@@ -55,10 +56,8 @@ class Hdf5ReaderTest : public CxxTest::TestSuite {
       io::Hdf5Reader file(name, 0);
       TS_ASSERT_EQUALS(file.open("z"), asagi::Grid::SUCCESS);
 
-      for (int i = 0; i < 2; i++) {
-        TS_ASSERT_EQUALS(file.getOffset(i), 0.);
-        TS_ASSERT_EQUALS(file.getScaling(i), 1.);
-      }
+      for (int i = 0; i < 2; i++)
+        TS_ASSERT(file.getCoordinates(i).empty());
     }
 
     // A dimension of size 1
@@ -67,8 +66,9 @@ class Hdf5ReaderTest : public CxxTest::TestSuite {
       TS_ASSERT_EQUALS(file.open("z"), asagi::Grid::SUCCESS);
 
       TS_ASSERT_EQUALS(file.getSize(0), 1ul);
-      TS_ASSERT_EQUALS(file.getScaling(0), std::numeric_limits<double>::infinity());
-      TS_ASSERT_EQUALS(file.getScaling(1), 1.);
+      TS_ASSERT_EQUALS(file.getSize(1), static_cast<unsigned long>(WIDTH));
+      TS_ASSERT(file.getCoordinates(0).empty());
+      TS_ASSERT(file.getCoordinates(1).empty());
     }
   }
 
@@ -116,8 +116,7 @@ class Hdf5ReaderTest : public CxxTest::TestSuite {
     TS_ASSERT_EQUALS(file.dimensions(), 2u);
     TS_ASSERT_EQUALS(file.getSize(0), static_cast<unsigned long>(LENGTH));
     TS_ASSERT_EQUALS(file.getSize(1), static_cast<unsigned long>(WIDTH));
-    TS_ASSERT_EQUALS(file.getOffset(1), 0.);
-    TS_ASSERT_EQUALS(file.getScaling(1), 1.);
+    TS_ASSERT(file.getCoordinates(1).empty());
 
     float value;
     size_t offsets[2] = {3, 5};

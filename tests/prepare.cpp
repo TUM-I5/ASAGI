@@ -39,10 +39,15 @@ struct Values {
   float y[LENGTH];
   float x[WIDTH];
 
+  /** Coordinates of the rectilinear 2d grid */
+  float rectilinearY[LENGTH];
+  float rectilinearX[WIDTH];
+
   Values() {
     for (unsigned int i = 0; i < WIDTH; i++) {
       d1[i] = i;
       x[i] = i * 1.0 / (WIDTH - 1);
+      rectilinearX[i] = RECTILINEAR_X(i);
 
       for (unsigned int j = 0; j < LENGTH; j++) {
         d2[j][i] = i * LENGTH + j;
@@ -54,12 +59,41 @@ struct Values {
       }
     }
 
-    for (unsigned int j = 0; j < LENGTH; j++)
+    for (unsigned int j = 0; j < LENGTH; j++) {
       y[j] = j;
+      rectilinearY[j] = RECTILINEAR_Y(j);
+    }
   }
 };
 
 #ifdef USE_NETCDF
+/**
+ * Writes the 2d grid with coordinates
+ */
+void writeNetCdf2d(const char* name, const Values& values, const float* y, const float* x) {
+  int file;
+  int var;
+  int dim[2];
+
+  nc_create(name, NC_NETCDF4, &file);
+
+  nc_def_dim(file, "y", LENGTH, &dim[0]);
+  nc_def_dim(file, "x", WIDTH, &dim[1]);
+
+  nc_def_var(file, "z", NC_FLOAT, 2, dim, &var);
+
+  // Coordinate variables
+  int varx, vary;
+  nc_def_var(file, "y", NC_FLOAT, 1, &dim[0], &vary);
+  nc_def_var(file, "x", NC_FLOAT, 1, &dim[1], &varx);
+
+  nc_put_var_float(file, var, &values.d2[0][0]);
+  nc_put_var_float(file, vary, y);
+  nc_put_var_float(file, varx, x);
+
+  nc_close(file);
+}
+
 void writeNetCdf(const Values& values) {
   int file;
   int var;
@@ -100,24 +134,9 @@ void writeNetCdf(const Values& values) {
 
   nc_close(file);
 
-  // 2d scaled
-  nc_create(NC_2DSCALE, NC_NETCDF4, &file);
-
-  nc_def_dim(file, "y", LENGTH, &dim[0]);
-  nc_def_dim(file, "x", WIDTH, &dim[1]);
-
-  nc_def_var(file, "z", NC_FLOAT, 2, dim, &var);
-
-  // Coordinate variables
-  int varx, vary;
-  nc_def_var(file, "y", NC_FLOAT, 1, &dim[0], &vary);
-  nc_def_var(file, "x", NC_FLOAT, 1, &dim[1], &varx);
-
-  nc_put_var_float(file, var, &values.d2[0][0]);
-  nc_put_var_float(file, vary, values.y);
-  nc_put_var_float(file, varx, values.x);
-
-  nc_close(file);
+  // 2d scaled and rectilinear
+  writeNetCdf2d(NC_2DSCALE, values, values.y, values.x);
+  writeNetCdf2d(NC_2DRECTILINEAR, values, values.rectilinearY, values.rectilinearX);
 
   // 2d compound
   nc_create(NC_2DCOMPOUND, NC_NETCDF4, &file);
@@ -234,6 +253,7 @@ struct Hdf5Files {
   const char* d1pseudo;
   const char* d2;
   const char* d2scale;
+  const char* d2rectilinear;
   const char* d2compound;
   const char* d3;
   const char* d2noncoord;
@@ -279,6 +299,14 @@ void writeHdf5(const Values& values, const Hdf5Files& files, bool netcdfLayout) 
   dataset = createFloats(file, "z", 2, size2d, values.d2);
   attachDimension(file, dataset, 0, "y", LENGTH, values.y, netcdfLayout);
   attachDimension(file, dataset, 1, "x", WIDTH, values.x, netcdfLayout);
+  H5Dclose(dataset);
+  H5Fclose(file);
+
+  // 2d rectilinear
+  file = H5Fcreate(files.d2rectilinear, H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
+  dataset = createFloats(file, "z", 2, size2d, values.d2);
+  attachDimension(file, dataset, 0, "y", LENGTH, values.rectilinearY, netcdfLayout);
+  attachDimension(file, dataset, 1, "x", WIDTH, values.rectilinearX, netcdfLayout);
   H5Dclose(dataset);
   H5Fclose(file);
 
@@ -331,8 +359,16 @@ int main() {
 #ifdef USE_NETCDF
   writeNetCdf(values);
 #else  // USE_NETCDF
-  writeHdf5(
-      values, {NC_1D, NC_1DPSEUDO, NC_2D, NC_2DSCALE, NC_2DCOMPOUND, NC_3D, NC_2DNONCOORD}, true);
+  writeHdf5(values,
+            {NC_1D,
+             NC_1DPSEUDO,
+             NC_2D,
+             NC_2DSCALE,
+             NC_2DRECTILINEAR,
+             NC_2DCOMPOUND,
+             NC_3D,
+             NC_2DNONCOORD},
+            true);
 
   // Without NetCDF, files in a classic format are only recognized by how
   // they start
@@ -343,7 +379,10 @@ int main() {
 
   // Create HDF5 files that do not follow netCDF-4
 #ifdef USE_HDF5
-  writeHdf5(values, {H5_1D, H5_1DPSEUDO, H5_2D, H5_2DSCALE, H5_2DCOMPOUND, H5_3D, nullptr}, false);
+  writeHdf5(
+      values,
+      {H5_1D, H5_1DPSEUDO, H5_2D, H5_2DSCALE, H5_2DRECTILINEAR, H5_2DCOMPOUND, H5_3D, nullptr},
+      false);
 #endif // USE_HDF5
 
   return 0;

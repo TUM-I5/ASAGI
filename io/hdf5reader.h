@@ -49,11 +49,8 @@ class Hdf5Reader : public Reader {
   /** The size of the dimensions */
   unsigned long m_size[MAX_DIMENSIONS];
 
-  /** The coordinate of the first cell in each dimension */
-  double m_offset[MAX_DIMENSIONS];
-
-  /** The distance between two cells in each dimension */
-  double m_scaling[MAX_DIMENSIONS];
+  /** The coordinates of the cells in each dimension, empty if the file has none */
+  std::vector<double> m_coordinates[MAX_DIMENSIONS];
 
   public:
   Hdf5Reader(const char* filename, int rank);
@@ -69,17 +66,7 @@ class Hdf5Reader : public Reader {
     return m_size[i];
   }
 
-  double getOffset(int i) const override {
-    if (i >= static_cast<int>(m_dimensions))
-      return 0;
-    return m_offset[i];
-  }
-
-  double getScaling(int i) const override {
-    if (i >= static_cast<int>(m_dimensions))
-      return 0.;
-    return m_scaling[i];
-  }
+  const std::vector<double>& getCoordinates(int i) const override { return m_coordinates[i]; }
 
   unsigned int getVarSize() const override { return m_varSize; }
 
@@ -88,7 +75,7 @@ class Hdf5Reader : public Reader {
 
   private:
   /**
-   * Sets offset and scaling of a dimension from its dimension scale
+   * Reads the coordinates of a dimension from its dimension scale
    */
   void readCoordinates(unsigned int dim);
 

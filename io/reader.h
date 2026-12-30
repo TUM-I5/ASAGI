@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <type_traits>
+#include <vector>
 
 #include "threads/mutex.h"
 
@@ -46,15 +47,10 @@ class Reader {
   virtual unsigned long getSize(int i) const = 0;
 
   /**
-   * @return The offset of the grid in i-th direction
+   * @return The coordinates of the cells in i-th direction; empty if the
+   *  file has none
    */
-  virtual double getOffset(int i) const = 0;
-
-  /**
-   * @return The scaling (the real distance between two cells)
-   *  in i-th direction
-   */
-  virtual double getScaling(int i) const = 0;
+  virtual const std::vector<double>& getCoordinates(int i) const = 0;
 
   /**
    * @return The size of one cell in bytes

@@ -92,6 +92,18 @@ public:
     return m_containers[0]->getDelta(n, level);
   }
 
+  unsigned long getSize(unsigned int n, unsigned int level = 0) const {
+    return m_containers[0]->getAxis(n, level).size();
+  }
+
+  bool isUniform(unsigned int n, unsigned int level = 0) const {
+    return m_containers[0]->getAxis(n, level).isUniform();
+  }
+
+  double getCoordinate(unsigned int n, unsigned long i, unsigned int level = 0) const {
+    return m_containers[0]->getAxis(n, level).coordinate(i);
+  }
+
   unsigned int getVarSize() const { return m_type->size(); }
 
   unsigned char getByte(const double* pos, unsigned int level = 0) {

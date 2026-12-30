@@ -24,12 +24,14 @@
 class ReaderAgreementTest : public CxxTest::TestSuite {
   public:
   void testNetCdfFiles(void) {
-    for (const char* name : {NC_1D, NC_1DPSEUDO, NC_2D, NC_2DSCALE, NC_2DCOMPOUND, NC_3D})
+    for (const char* name :
+         {NC_1D, NC_1DPSEUDO, NC_2D, NC_2DSCALE, NC_2DRECTILINEAR, NC_2DCOMPOUND, NC_3D})
       compare(name);
   }
 
   void testHdf5Files(void) {
-    for (const char* name : {H5_1D, H5_1DPSEUDO, H5_2D, H5_2DSCALE, H5_2DCOMPOUND, H5_3D})
+    for (const char* name :
+         {H5_1D, H5_1DPSEUDO, H5_2D, H5_2DSCALE, H5_2DRECTILINEAR, H5_2DCOMPOUND, H5_3D})
       compare(name);
   }
 
@@ -46,8 +48,7 @@ class ReaderAgreementTest : public CxxTest::TestSuite {
     const unsigned int dimensions = netcdf.dimensions();
     for (unsigned int i = 0; i < dimensions; i++) {
       TSM_ASSERT_EQUALS(name, netcdf.getSize(i), hdf5.getSize(i));
-      TSM_ASSERT_EQUALS(name, netcdf.getOffset(i), hdf5.getOffset(i));
-      TSM_ASSERT_EQUALS(name, netcdf.getScaling(i), hdf5.getScaling(i));
+      TSM_ASSERT(name, netcdf.getCoordinates(i) == hdf5.getCoordinates(i));
     }
 
     // The whole grid, and blocks inside the grid and across its end

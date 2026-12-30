@@ -11,6 +11,7 @@
 #include <limits>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <hdf5_hl.h>
@@ -48,28 +49,23 @@ struct Coordinates {
   /** The name of the dimension scale, for log messages */
   std::string scale;
 
-  /** Whether the dimension scale holds coordinates */
-  bool found;
-
-  /** The coordinate of the first cell */
-  double first;
-
-  /** The coordinate of the last cell */
-  double last;
+  /** The coordinates of the cells, empty if the dimension scale holds none */
+  std::vector<double> values;
 };
 
 /**
- * Reads one value of a one-dimensional dataset as double
+ * Reads the first values of a one-dimensional dataset as double
  */
-bool readValue(hid_t dataset, hsize_t index, double& value) {
-  const hsize_t count = 1;
+bool readValues(hid_t dataset, std::vector<double>& values) {
+  const hsize_t start = 0;
+  const hsize_t count = values.size();
   hid_t fileSpace = H5Dget_space(dataset);
   hid_t memSpace = H5Screate_simple(1, &count, nullptr);
 
   bool success =
       fileSpace >= 0 && memSpace >= 0 &&
-      H5Sselect_hyperslab(fileSpace, H5S_SELECT_SET, &index, nullptr, &count, nullptr) >= 0 &&
-      H5Dread(dataset, H5T_NATIVE_DOUBLE, memSpace, fileSpace, H5P_DEFAULT, &value) >= 0;
+      H5Sselect_hyperslab(fileSpace, H5S_SELECT_SET, &start, nullptr, &count, nullptr) >= 0 &&
+      H5Dread(dataset, H5T_NATIVE_DOUBLE, memSpace, fileSpace, H5P_DEFAULT, values.data()) >= 0;
 
   if (memSpace >= 0)
     H5Sclose(memSpace);
@@ -105,15 +101,17 @@ herr_t visitScale(hid_t /*dataset*/, unsigned int /*dim*/, hid_t scale, void* da
   }
 
   hid_t space = H5Dget_space(scale);
-  hsize_t values = 0;
+  hsize_t count = 0;
   bool oneDimensional = space >= 0 && H5Sget_simple_extent_ndims(space) == 1 &&
-                        H5Sget_simple_extent_dims(space, &values, nullptr) == 1;
+                        H5Sget_simple_extent_dims(space, &count, nullptr) == 1;
   if (space >= 0)
     H5Sclose(space);
 
-  coordinates.found = oneDimensional && values >= coordinates.size &&
-                      readValue(scale, 0, coordinates.first) &&
-                      readValue(scale, coordinates.size - 1, coordinates.last);
+  if (oneDimensional && count >= coordinates.size) {
+    std::vector<double> values(coordinates.size);
+    if (readValues(scale, values))
+      coordinates.values = std::move(values);
+  }
 
   return 1;
 }
@@ -263,7 +261,7 @@ void io::Hdf5Reader::readBlock(ValueType type,
  * @param dim The dimension
  */
 void io::Hdf5Reader::readCoordinates(unsigned int dim) {
-  Coordinates coordinates = {m_size[dim], "", false, 0, 0};
+  Coordinates coordinates = {m_size[dim], "", {}};
 
   // A dimension without dimension scale is no error
   H5E_BEGIN_TRY {
@@ -272,20 +270,13 @@ void io::Hdf5Reader::readCoordinates(unsigned int dim) {
   }
   H5E_END_TRY;
 
-  // Without coordinates, the grid starts at 0, with a distance of 1 between cells
-  m_offset[dim] = coordinates.found ? coordinates.first : 0;
-  if (m_size[dim] == 1)
-    m_scaling[dim] = std::numeric_limits<double>::infinity();
-  else if (coordinates.found)
-    m_scaling[dim] = (coordinates.last - coordinates.first) / (m_size[dim] - 1);
-  else
-    m_scaling[dim] = 1;
-
   // Output C order since Level will reverse the order for the end-user
   logDebug(m_rank) << "\t dimension" << (m_dimensions - dim - 1) << ":="
                    << (coordinates.scale.empty() ? std::string("(no dimension scale)")
                                                  : coordinates.scale)
-                   << (coordinates.found ? "" : "(no coordinates)");
+                   << (coordinates.values.empty() ? "(no coordinates)" : "");
+
+  m_coordinates[dim] = std::move(coordinates.values);
 }
 
 void io::Hdf5Reader::close() {

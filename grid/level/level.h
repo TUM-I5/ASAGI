@@ -10,11 +10,10 @@
 #include "asagi.h"
 
 #include <cassert>
-#include <cmath>
-#include <utility>
 
 #include "utils/logger.h"
 
+#include "axis.h"
 #include "grid/constants.h"
 #include "io/reader.h"
 #include "mpi/mpicomm.h"
@@ -61,25 +60,8 @@ class Level {
   /** Total number of dimensions */
   unsigned int m_dims;
 
-  /** Total number of elements in each dimension */
-  unsigned long m_size[MAX_DIMENSIONS];
-
-  /** Offset of the grid */
-  double m_offset[MAX_DIMENSIONS];
-
-  /** The difference between to grid points */
-  double m_scaling[MAX_DIMENSIONS];
-
-  /** Minimum possible coordinate in each dimension */
-  double m_min[MAX_DIMENSIONS];
-  /** Maximum possible coordinate in each dimension */
-  double m_max[MAX_DIMENSIONS];
-
-  /**
-   * 1/scaling in most cases (exceptions: scaling = 0
-   * and scaling = inf), used to convert coordinates to indices
-   */
-  double m_scalingInv[MAX_DIMENSIONS];
+  /** The coordinates in each dimension */
+  Axis m_axes[MAX_DIMENSIONS];
 
   /** Access counters for this grid (level) */
   perf::Counter m_counter;
@@ -123,22 +105,14 @@ class Level {
    *
    * @warning Dimensions are in C order
    */
-  double min(unsigned int n) const {
-    assert(n < dimensions());
-
-    return m_min[dimensions() - n - 1];
-  }
+  double min(unsigned int n) const { return axis(n).min(); }
 
   /**
    * The maximum range of the grid in dimension <code>n</code>
    *
    * @warning Dimensions are in C order
    */
-  double max(unsigned int n) const {
-    assert(n < dimensions());
-
-    return m_max[dimensions() - n - 1];
-  }
+  double max(unsigned int n) const { return axis(n).max(); }
 
   /**
    * The difference between to variables in dimension <code>n</code>
@@ -146,9 +120,22 @@ class Level {
    * @warning Dimensions are in C order
    */
   double delta(unsigned int n) const {
+    if (!axis(n).isUniform())
+      logWarning(comm().rank()) << "ASAGI: The distances of the cells differ in dimension" << n
+                                << ". Only their average is returned.";
+
+    return axis(n).delta();
+  }
+
+  /**
+   * The coordinates in dimension <code>n</code>
+   *
+   * @warning Dimensions are in C order
+   */
+  const Axis& axis(unsigned int n) const {
     assert(n < dimensions());
 
-    return m_scaling[dimensions() - n - 1];
+    return m_axes[dimensions() - n - 1];
   }
 
   protected:
@@ -170,37 +157,10 @@ class Level {
     m_dims = m_inputFile->dimensions();
 
     for (unsigned int i = 0; i < m_dims; i++) {
-      // Get dimension size
-      m_size[i] = m_inputFile->getSize(i);
-
-      // Get offset and scaling
-      m_offset[i] = m_inputFile->getOffset(i);
-
-      m_scaling[i] = m_inputFile->getScaling(i);
-    }
-
-    // Set default block size and calculate number of blocks
-    for (unsigned int i = 0; i < m_dims; i++) {
-      m_scalingInv[i] = getInvScaling(m_scaling[i]);
-
-      // Set min/max
-      if (std::isinf(m_scaling[i])) {
-        m_min[i] = -std::numeric_limits<double>::infinity();
-        m_max[i] = std::numeric_limits<double>::infinity();
-      } else {
-        // Warning: min and max are inverted of scaling is negative
-        double min = m_offset[i];
-        double max = m_offset[i] + m_scaling[i] * (m_size[i] - 1);
-
-        if (valuePos == grid::CELL_CENTERED) {
-          // Add half a cell on both ends
-          min -= m_scaling[i] * (0.5 - NUMERIC_PRECISION);
-          max += m_scaling[i] * (0.5 - NUMERIC_PRECISION);
-        }
-
-        m_min[i] = std::min(min, max);
-        m_max[i] = std::max(min, max);
-        m_scaling[i] = std::abs(m_scaling[i]);
+      if (!m_axes[i].init(m_inputFile->getSize(i), m_inputFile->getCoordinates(i), valuePos)) {
+        logWarning(comm().rank()) << "ASAGI: The coordinates in dimension" << (m_dims - i - 1)
+                                  << "of" << filename << "neither ascend nor descend.";
+        return asagi::Grid::INVALID_COORDINATES;
       }
     }
 
@@ -266,7 +226,7 @@ class Level {
   /**
    * @return The number of cells in dimension n
    */
-  unsigned long size(unsigned int n) const { return m_size[n]; }
+  unsigned long size(unsigned int n) const { return m_axes[n].size(); }
 
   /**
    * Converts from the real world coordinates to the indices
@@ -277,18 +237,9 @@ class Level {
    */
   void pos2index(const double* pos, size_t* index) {
     for (int i = m_dims - 1; i >= 0; i--) {
-      double x = round((pos[m_dims - i - 1] - m_offset[i]) * m_scalingInv[i]);
-
-      if (x < 0 || x >= m_size[i]) {
+      if (!m_axes[i].findCell(pos[m_dims - i - 1], index[i]))
         logWarning() << "ASAGI: Coordinate in dimension" << (m_dims - i - 1)
                      << " is out of range. Fixing.";
-        if (x < 0)
-          x = 0;
-        else
-          x = m_size[i] - 1;
-      }
-
-      index[i] = x;
     }
   }
 
@@ -304,26 +255,6 @@ class Level {
    * Used by subclasses to increment counter
    */
   void incCounter(perf::Counter::CounterType type) { m_counter.inc(type); }
-
-  private:
-  /** The smallest number we can represent in a double */
-  static constexpr double NUMERIC_PRECISION = 1e-10;
-
-  /**
-   * Calculates 1/scaling, except for scaling = 0 and scaling = inf. In this
-   * case it returns 0
-   */
-  static double getInvScaling(double scaling) {
-    if ((scaling == 0) || std::isinf(scaling))
-      return 0;
-
-    return 1 / scaling;
-  }
-
-  /**
-   * Implementation for round-to-nearest
-   */
-  static double round(double value) { return std::floor(value + 0.5); }
 };
 
 } // namespace level

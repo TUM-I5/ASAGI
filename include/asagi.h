@@ -16,6 +16,14 @@
 #include <mpi.h>
 #endif
 
+/**
+ * Tells programs that also work with older versions of ASAGI that a grid may
+ * have coordinates with different distances, and has the functions for them
+ * ({@link asagi::Grid::getSize()}, {@link asagi::Grid::isUniform()} and
+ * {@link asagi::Grid::getCoordinate()}).
+ */
+#define ASAGI_HAS_COORDINATES 1
+
 #ifdef __cplusplus
 
 /**
@@ -83,7 +91,9 @@ class asagi::Grid {
     /** Unsupported number of dimensions input file */
     UNSUPPORTED_DIMENSIONS,
     /** Variable size in the input file does not match the type */
-    INVALID_VAR_SIZE
+    INVALID_VAR_SIZE,
+    /** The coordinates in the input file neither ascend nor descend */
+    INVALID_COORDINATES
   };
 
   public:
@@ -173,7 +183,9 @@ class asagi::Grid {
    *
    * @param n The dimension
    * @param level The level for which the difference is requested
-   * @return The difference of two coordinates in dimension <code>n</code>
+   * @return The difference of two coordinates in dimension <code>n</code>, or
+   *  the average of the differences if they are not all the same (see
+   *  {@link isUniform()})
    */
   virtual double getDelta(unsigned int n, unsigned int level = 0) const = 0;
 
@@ -267,6 +279,39 @@ class asagi::Grid {
    *  thread.
    */
   virtual unsigned long getCounter(const char* name, unsigned int level = 0) = 0;
+
+  /**
+   * @ingroup cxx_interface
+   *
+   * @param n The dimension
+   * @param level The level for which the number is requested
+   * @return The number of coordinates in dimension <code>n</code>
+   */
+  virtual unsigned long getSize(unsigned int n, unsigned int level = 0) const = 0;
+
+  /**
+   * @ingroup cxx_interface
+   *
+   * @param n The dimension
+   * @param level The level for which the coordinates are compared
+   * @return True if the difference of two neighboring coordinates is
+   *  the same everywhere in dimension <code>n</code>
+   *
+   * @see getDelta
+   */
+  virtual bool isUniform(unsigned int n, unsigned int level = 0) const = 0;
+
+  /**
+   * @ingroup cxx_interface
+   *
+   * @param n The dimension
+   * @param i The number of the coordinate, less than {@link getSize()}.
+   *  The coordinates ascend with this number, also if they descend in the
+   *  file.
+   * @param level The level for which the coordinate is requested
+   * @return A coordinate for which the grid has values
+   */
+  virtual double getCoordinate(unsigned int n, unsigned long i, unsigned int level = 0) const = 0;
 
   public:
   /**
@@ -408,8 +453,8 @@ typedef enum {
   ASAGI_VAR_NOT_FOUND,
   ASAGI_WRONG_SIZE,
   ASAGI_UNSUPPORTED_DIMENSIONS,
-  ASAGI_MULTIPLE_TOPGRIDS,
-  ASAGI_INVALID_VAR_SIZE
+  ASAGI_INVALID_VAR_SIZE,
+  ASAGI_INVALID_COORDINATES
 } asagi_error;
 #endif
 
@@ -498,6 +543,30 @@ double asagi_grid_max(asagi_grid* handle, unsigned int n);
  * @see asagi::Grid::getDelta()
  */
 double asagi_grid_delta(asagi_grid* handle, unsigned int n, unsigned int level);
+
+/**
+ * @ingroup c_interface
+ *
+ * @see asagi::Grid::getSize()
+ */
+unsigned long asagi_grid_size(asagi_grid* handle, unsigned int n, unsigned int level);
+
+/**
+ * @ingroup c_interface
+ *
+ * @return 1 or 0
+ *
+ * @see asagi::Grid::isUniform()
+ */
+int asagi_grid_is_uniform(asagi_grid* handle, unsigned int n, unsigned int level);
+
+/**
+ * @ingroup c_interface
+ *
+ * @see asagi::Grid::getCoordinate()
+ */
+double
+    asagi_grid_coordinate(asagi_grid* handle, unsigned int n, unsigned long i, unsigned int level);
 
 /**
  * @ingroup c_interface

@@ -80,6 +80,16 @@
  * mapping is omitted. After the mapping, the coordinate is rounded to the
  * nearest array index. ASAGI does not interpolate between array values.
  *
+ * The coordinates have to ascend or descend, but their distances may differ:
+ * then, ASAGI searches for the closest one. Distances that only differ because
+ * the coordinates have been rounded (by up to a thousandth of the distance, or
+ * to single precision) count as the same.
+ *
+ * {@link asagi::Grid::getSize()} and {@link asagi::Grid::getCoordinate()} tell
+ * the coordinates, e.g. for an interpolation between the array values. If
+ * {@link asagi::Grid::isUniform()}, their distance is
+ * {@link asagi::Grid::getDelta()}.
+ *
  * The actual range of the grid can be obtained with
  * {@link asagi::Grid::getMin()}/{@link asagi::Grid::getMax()}. They also return
  * coordinates, not array indexes. It is erroneous to access values outside

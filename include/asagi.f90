@@ -43,7 +43,8 @@ module asagi
       ASAGI_VAR_NOT_FOUND, &
       ASAGI_WRONG_SIZE, &
       ASAGI_UNSUPPORTED_DIMENSIONS, &
-      ASAGI_INVALID_VAR_SIZE
+      ASAGI_INVALID_VAR_SIZE, &
+      ASAGI_INVALID_COORDINATES
   end enum
   
   !> @cond ingore
@@ -149,6 +150,34 @@ module asagi
       integer( kind=c_int ), value :: level
       real( kind=c_double )        :: asagi_grid_delta_c
     end function asagi_grid_delta_c
+
+    !> @internal
+    function asagi_grid_size_c( grid_id, n, level ) bind( c, name="f90asagi_grid_size" )
+      use, intrinsic :: iso_c_binding
+      integer( kind=c_int ), value :: grid_id
+      integer( kind=c_int ), value :: n
+      integer( kind=c_int ), value :: level
+      integer( kind=c_long )       :: asagi_grid_size_c
+    end function asagi_grid_size_c
+
+    !> @internal
+    function asagi_grid_is_uniform_c( grid_id, n, level ) bind( c, name="f90asagi_grid_is_uniform" )
+      use, intrinsic :: iso_c_binding
+      integer( kind=c_int ), value :: grid_id
+      integer( kind=c_int ), value :: n
+      integer( kind=c_int ), value :: level
+      integer( kind=c_int )        :: asagi_grid_is_uniform_c
+    end function asagi_grid_is_uniform_c
+
+    !> @internal
+    function asagi_grid_coordinate_c( grid_id, n, i, level ) bind( c, name="f90asagi_grid_coordinate" )
+      use, intrinsic :: iso_c_binding
+      integer( kind=c_int ), value  :: grid_id
+      integer( kind=c_int ), value  :: n
+      integer( kind=c_long ), value :: i
+      integer( kind=c_int ), value  :: level
+      real( kind=c_double )         :: asagi_grid_coordinate_c
+    end function asagi_grid_coordinate_c
 
     !> @ingroup f_interface
     !!
@@ -352,6 +381,72 @@ module asagi
 
       asagi_grid_delta = asagi_grid_delta_c( grid_id, n, l )
     end function asagi_grid_delta
+
+    !> @ingroup f_interface
+    !!
+    !! @see asagi::Grid::getSize()
+    function asagi_grid_size( grid_id, n, level )
+      use, intrinsic :: iso_c_binding
+      integer, intent(in)           :: grid_id
+      integer, intent(in)           :: n
+      integer, optional, intent(in) :: level
+      integer( kind=c_long )        :: asagi_grid_size
+
+      integer :: l !level send to asagi
+
+      if( present( level ) ) then
+        l = level
+      else
+        l = 0
+      endif
+
+      asagi_grid_size = asagi_grid_size_c( grid_id, n, l )
+    end function asagi_grid_size
+
+    !> @ingroup f_interface
+    !!
+    !! @see asagi::Grid::isUniform()
+    function asagi_grid_is_uniform( grid_id, n, level )
+      use, intrinsic :: iso_c_binding
+      integer, intent(in)           :: grid_id
+      integer, intent(in)           :: n
+      integer, optional, intent(in) :: level
+      logical                       :: asagi_grid_is_uniform
+
+      integer :: l !level send to asagi
+
+      if( present( level ) ) then
+        l = level
+      else
+        l = 0
+      endif
+
+      asagi_grid_is_uniform = asagi_grid_is_uniform_c( grid_id, n, l ) /= 0
+    end function asagi_grid_is_uniform
+
+    !> @ingroup f_interface
+    !!
+    !! The number i starts at 0
+    !!
+    !! @see asagi::Grid::getCoordinate()
+    function asagi_grid_coordinate( grid_id, n, i, level )
+      use, intrinsic :: iso_c_binding
+      integer, intent(in)                :: grid_id
+      integer, intent(in)                :: n
+      integer( kind=c_long ), intent(in) :: i
+      integer, optional, intent(in)      :: level
+      real( kind=c_double )              :: asagi_grid_coordinate
+
+      integer :: l !level send to asagi
+
+      if( present( level ) ) then
+        l = level
+      else
+        l = 0
+      endif
+
+      asagi_grid_coordinate = asagi_grid_coordinate_c( grid_id, n, i, l )
+    end function asagi_grid_coordinate
 
     !> @ingroup f_interface
     !!

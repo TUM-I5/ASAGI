@@ -35,6 +35,9 @@ double f90asagi_grid_min(int grid_id, int n);
 double f90asagi_grid_max(int grid_id, int n);
 
 double f90asagi_grid_delta(int grid_id, int n, int level);
+long f90asagi_grid_size(int grid_id, int n, int level);
+int f90asagi_grid_is_uniform(int grid_id, int n, int level);
+double f90asagi_grid_coordinate(int grid_id, int n, long i, int level);
 
 int f90asagi_grid_var_size(int grid_id);
 

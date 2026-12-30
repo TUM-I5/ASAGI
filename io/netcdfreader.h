@@ -58,11 +58,11 @@ class NetCdfReader : public Reader {
   /** Number of dimension in the netCDF file */
   int m_dimensions;
 
-  /** The name of the dimensions in the netCDF file */
-  std::string* m_names;
-
   /** The size of the dimensions in the netCDF file */
   size_t* m_size;
+
+  /** The coordinates of the cells in each dimension, empty if the file has none */
+  std::vector<double> m_coordinates[MAX_DIMENSIONS];
 
   public:
   NetCdfReader(const char* filename, int rank);
@@ -90,49 +90,7 @@ class NetCdfReader : public Reader {
     return m_size[i];
   }
 
-  /**
-   * @return The offset of the grid in i-th direction
-   */
-  double getOffset(int i) const override {
-    if (i >= m_dimensions)
-      return 0;
-
-    std::lock_guard<threads::Mutex> lock(libraryLock);
-    int x;
-    if (nc_inq_varid(m_file, m_names[i].c_str(), &x) != NC_NOERR)
-      return 0;
-
-    double result;
-    size_t index = 0;
-    nc_get_var1_double(m_file, x, &index, &result);
-    return result;
-  }
-
-  /**
-   * @return The scaling (the real distance between two cells)
-   *  in i-th direction
-   */
-  double getScaling(int i) const override {
-    if (i >= m_dimensions)
-      return 0.;
-
-    unsigned long size = getSize(i);
-    if (size == 1)
-      return std::numeric_limits<double>::infinity();
-
-    std::lock_guard<threads::Mutex> lock(libraryLock);
-    int x;
-    if (nc_inq_varid(m_file, m_names[i].c_str(), &x) != NC_NOERR)
-      return 1;
-
-    double first, last;
-    size_t index = 0;
-    nc_get_var1_double(m_file, x, &index, &first);
-    index = size - 1;
-    nc_get_var1_double(m_file, x, &index, &last);
-
-    return (last - first) / (size - 1);
-  }
+  const std::vector<double>& getCoordinates(int i) const override { return m_coordinates[i]; }
 
   /**
    * @return The size of one cell in bytes
@@ -164,6 +122,11 @@ class NetCdfReader : public Reader {
   }
 
   private:
+  /**
+   * Reads the coordinates of a dimension from its coordinate variable
+   */
+  void readCoordinates(unsigned int dim, int dimId, const char* name);
+
   /**
    * Reads a block of cells, converted to T
    *
