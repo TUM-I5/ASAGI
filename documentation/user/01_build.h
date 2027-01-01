@@ -14,10 +14,20 @@
  * ASAGI makes use of the RMA (Remote Memory Access) API of the MPI-2 standard
  * to transfer data. An MPI library that supports the new standard is required.
  *
- * @subsection NetCDF
+ * @subsection files HDF5 and NetCDF
  *
- * ASAGI uses the NetCDF library (http://www.unidata.ucar.edu/software/netcdf/)
- * to load data files.
+ * ASAGI loads data files with the HDF5 library
+ * (https://www.hdfgroup.org/solutions/hdf5/), with the NetCDF library
+ * (http://www.unidata.ucar.edu/software/netcdf/), or with both. Which ones are
+ * used is set with the options <code>HDF5</code> and <code>NETCDF</code> (see
+ * section @ref Compilation).
+ * @li HDF5 reads HDF5 files, and thus netCDF-4 files. ASAGI needs the C library
+ *  and the high-level library of HDF5.
+ * @li NetCDF reads netCDF-4 files and netCDF files in a classic format
+ *  (CDF-1, CDF-2, CDF-5).
+ *
+ * With both libraries, ASAGI reads HDF5 and netCDF-4 files with HDF5, which
+ * loads them several times faster, and the other netCDF files with NetCDF.
  *
  * @subsection pthreads POSIX Threads (optional)
  *
@@ -48,7 +58,7 @@
  *  compiler) environment variables. C and Fortran compiler are only required
  *  for C and Fortran examples and tests.
  * @li @b Libraries The <code>CMAKE_PREFIX_PATH</code> is used when searching
- *  for the MPI, NetCDF, POSIX Threads and NUMA library. If NetCDF was configured
+ *  for the MPI, HDF5, NetCDF, POSIX Threads and NUMA library. If NetCDF was configured
  *  with <code>--prefix=\<install_dir\></code> for example, set
  *  <code>CMAKE_PREFIX_PATH=\<install_dir\></code>.
  *
@@ -87,8 +97,28 @@
  *  communications will be turned off. <code>[OFF]</code>
  * @li <b>MPI3 = ON | OFF</b> Compile MPI-3 functionality. Some features are
  *  only available when this flag is switched on. <code>[ON]</code>
+ * @li <b>HDF5 = ON | OFF</b> Read files with HDF5 (see @ref files).
+ *  <code>[ON]</code>
+ * @li <b>NETCDF = ON | OFF</b> Read files with NetCDF (see @ref files).
+ *  <code>[ON]</code>
  * @li <b>TESTS = ON | OFF</b> Compile tests. <code>[OFF]</code>
  * @li <b>EXAMPLES = ON | OFF</b> Compile example programs. <code>[OFF]</code>
+ * @li <b>ASAGI_INSTALL = ON | OFF</b> Install ASAGI.
+ *  <code>[ON, OFF as a part of another project]</code>
+ *
+ * @section part ASAGI as a Part of Another Project
+ *
+ * Another CMake project can build ASAGI together with its own code, without
+ * installing it. The variables above are set as normal variables for that:
+ * @code{.cmake}
+ * set( FORTRAN_SUPPORT OFF )
+ * set( NETCDF OFF )
+ * add_subdirectory( asagi )
+ * target_link_libraries( application asagi::asagi )
+ * @endcode
+ * The project needs the submodule of ASAGI as well
+ * (<code>git submodule update --init --recursive</code>). ASAGI then has no
+ * install rules of its own; <code>ASAGI_INSTALL=ON</code> adds them.
  *
  * @section Tests
  *

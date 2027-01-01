@@ -155,6 +155,19 @@ double asagi_grid_delta(asagi_grid* handle, unsigned int n, unsigned int level) 
   return handle->getDelta(n, level);
 }
 
+unsigned long asagi_grid_size(asagi_grid* handle, unsigned int n, unsigned int level) {
+  return handle->getSize(n, level);
+}
+
+int asagi_grid_is_uniform(asagi_grid* handle, unsigned int n, unsigned int level) {
+  return handle->isUniform(n, level) ? 1 : 0;
+}
+
+double
+    asagi_grid_coordinate(asagi_grid* handle, unsigned int n, unsigned long i, unsigned int level) {
+  return handle->getCoordinate(n, i, level);
+}
+
 unsigned int asagi_grid_var_size(asagi_grid* handle) { return handle->getVarSize(); }
 
 // Getters

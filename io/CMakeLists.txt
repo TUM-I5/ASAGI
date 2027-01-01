@@ -4,7 +4,13 @@
 
 ##### Files #####
 set( ioSources
-	netcdfreader.cpp )
+	reader.cpp )
+if( NETCDF )
+	list( APPEND ioSources netcdfreader.cpp )
+endif( NETCDF )
+if( HDF5 )
+	list( APPEND ioSources hdf5reader.cpp )
+endif( HDF5 )
 
 ##### Add to library #####
 add_sources( ${ioSources} )

@@ -12,7 +12,7 @@
 #include <cstring>
 
 namespace io {
-class NetCdfReader;
+class Reader;
 }
 
 /**

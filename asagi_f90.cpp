@@ -98,6 +98,27 @@ double f90asagi_grid_delta(int grid_id, int n, int level) {
 /**
  * This function is part of the C++ <-> Fortran interface
  */
+long f90asagi_grid_size(int grid_id, int n, int level) {
+  return grid::Grid::f2c(grid_id)->getSize(n, level);
+}
+
+/**
+ * This function is part of the C++ <-> Fortran interface
+ */
+int f90asagi_grid_is_uniform(int grid_id, int n, int level) {
+  return grid::Grid::f2c(grid_id)->isUniform(n, level) ? 1 : 0;
+}
+
+/**
+ * This function is part of the C++ <-> Fortran interface
+ */
+double f90asagi_grid_coordinate(int grid_id, int n, long i, int level) {
+  return grid::Grid::f2c(grid_id)->getCoordinate(n, i, level);
+}
+
+/**
+ * This function is part of the C++ <-> Fortran interface
+ */
 int f90asagi_grid_var_size(int grid_id) { return grid::Grid::f2c(grid_id)->getVarSize(); }
 
 // Getters

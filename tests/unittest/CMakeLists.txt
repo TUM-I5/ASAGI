@@ -9,7 +9,7 @@ include_directories( ${CMAKE_CURRENT_SOURCE_DIR} )
 # The current CMake find module only supports cxxtest < 4.0
 set( CMAKE_INCLUDE_PATH
 	${CMAKE_INCLUDE_PATH}
-	${CMAKE_SOURCE_DIR}/tools/cxxtest )
+	${PROJECT_SOURCE_DIR}/tools/cxxtest )
 set( CXXTEST_TESTGEN_ARGS --error-printer --template=${CMAKE_CURRENT_SOURCE_DIR}/run.tpl )
 find_package( CxxTest )
 

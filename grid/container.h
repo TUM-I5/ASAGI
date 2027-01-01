@@ -10,6 +10,7 @@
 #include "asagi.h"
 
 #include "constants.h"
+#include "level/axis.h"
 #include "mpi/mpicomm.h"
 #include "numa/numa.h"
 #include "perf/counter.h"
@@ -101,6 +102,11 @@ class Container {
    * @return The difference between to grid cells
    */
   virtual double getDelta(unsigned int n, unsigned int level) const = 0;
+
+  /**
+   * @return The coordinates in dimension <code>n</code>
+   */
+  virtual const level::Axis& getAxis(unsigned int n, unsigned int level) const = 0;
 
   /**
    * @see getBuf

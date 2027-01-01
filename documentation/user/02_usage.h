@@ -80,6 +80,16 @@
  * mapping is omitted. After the mapping, the coordinate is rounded to the
  * nearest array index. ASAGI does not interpolate between array values.
  *
+ * The coordinates have to ascend or descend, but their distances may differ:
+ * then, ASAGI searches for the closest one. Distances that only differ because
+ * the coordinates have been rounded (by up to a thousandth of the distance, or
+ * to single precision) count as the same.
+ *
+ * {@link asagi::Grid::getSize()} and {@link asagi::Grid::getCoordinate()} tell
+ * the coordinates, e.g. for an interpolation between the array values. If
+ * {@link asagi::Grid::isUniform()}, their distance is
+ * {@link asagi::Grid::getDelta()}.
+ *
  * The actual range of the grid can be obtained with
  * {@link asagi::Grid::getMin()}/{@link asagi::Grid::getMax()}. They also return
  * coordinates, not array indexes. It is erroneous to access values outside
@@ -115,6 +125,18 @@
  * time. This allows you, for example, to store all levels of one grid in a
  * single NetCDF file. In this case the levels must be distinguished by the
  * variable names.
+ *
+ * Files in a classic netCDF format (CDF-1, CDF-2, CDF-5) can only be read if
+ * ASAGI was built with NetCDF (see @ref files). <code>nccopy -k nc4</code>
+ * converts them to netCDF-4.
+ *
+ * @section hdf5files HDF5 files
+ *
+ * When built with HDF5, ASAGI also reads HDF5 files that were not written by
+ * NetCDF. The variable is a dataset, given by its name or by its path in the
+ * file. The first dimension scale attached to a dimension of the dataset takes
+ * the role of a coordinate variable. Without a dimension scale, the coordinate
+ * of a cell is its index.
  *
  * @section multithread Multi-thread support
  *

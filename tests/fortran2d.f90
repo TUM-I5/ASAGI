@@ -27,6 +27,12 @@ program fortran2d
     call exit(1)
   end if
 
+  if( asagi_grid_size( grid_id, 0 ) /= 70 .or. .not. asagi_grid_is_uniform( grid_id, 1 ) &
+      .or. asagi_grid_coordinate( grid_id, 0, 5_c_long ) /= 5 ) then
+    write (*,*) 'Wrong axes'
+    call exit(1)
+  end if
+
   do i=0,69
     pos(1) = i
 

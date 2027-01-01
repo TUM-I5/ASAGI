@@ -77,6 +77,13 @@ class SimpleContainer : public TypedContainer<Type> {
     return m_levels[level].delta(n);
   }
 
+  const level::Axis& getAxis(unsigned int n, unsigned int level) const {
+    assert(n < MAX_DIMENSIONS);
+    assert(level < m_levels.size());
+
+    return m_levels[level].axis(n);
+  }
+
   CONTAINER_GETVAR
 
   /**

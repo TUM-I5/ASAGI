@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2015 Sebastian Rettenberger <rettenbs@in.tum.de>
 
 # Tests may want to include more header files
-include_directories( ${CMAKE_SOURCE_DIR} )
+include_directories( ${PROJECT_SOURCE_DIR} )
 
 if (FORTRAN_SUPPORT)
 	find_package( MPI COMPONENTS Fortran REQUIRED )
@@ -27,7 +27,7 @@ function( add_test_executable name )
 	if( ARGV3 )
 	    set( sourceFiles
 	        ${name}.f90 
-	        ${CMAKE_SOURCE_DIR}/include/asagi.f90 )
+	        ${PROJECT_SOURCE_DIR}/include/asagi.f90 )
 	else( ARGV3 )
 	    set( sourceFiles
 	        ${name}.cpp )
@@ -87,7 +87,11 @@ set( TestPrepareSources
 add_executable( test_prepare
 	${TestPrepareSources} )
 target_link_libraries( test_prepare
-	${NetCDF_LIBRARY} )
+	${asagiLibs} )
+if( NOT NOMPI )
+	# hdf5.h of a parallel HDF5 includes mpi.h
+	target_link_libraries( test_prepare MPI::MPI_C )
+endif( NOT NOMPI )
 
 # Test that generates the grid files
 add_test( NAME prepare COMMAND test_prepare )
@@ -122,6 +126,7 @@ add_test_executable( passthroughgrid2d )
 add_test_executable( fullgrid3d )
 add_test_executable( fullgrid2dbs )
 add_test_executable( fullgrid2dscale )
+add_test_executable( fullgrid2drectilinear )
 add_test_executable( fullgrid2darray )
 add_test_executable( fullgrid2dstruct )
 add_test_executable( fullmpinumagrid2d2 YES YES )
@@ -164,8 +169,40 @@ add_test_run( PassThroughGrid2D test_passthroughgrid2d )
 add_test_run( FullGrid3D test_fullgrid3d )
 add_test_run( FullGrid2DBlockSize test_fullgrid2dbs )
 add_test_run( FullGrid2DScaled test_fullgrid2dscale )
+add_test_run( FullGrid2DRectilinear test_fullgrid2drectilinear )
 add_test_run( FullGrid2DArray test_fullgrid2darray )
 add_test_run( FullGrid2DStruct test_fullgrid2dstruct )
 add_test_run( FullMPINumaGrid2D2 test_fullmpinumagrid2d2 YES 2 )
 
-add_test_run( Fortran2D test_fortran2d NO 2 )
+if( FORTRAN_SUPPORT )
+    add_test_run( Fortran2D test_fortran2d NO 2 )
+endif( FORTRAN_SUPPORT )
+
+##### Tests in another project #####
+# Builds a project that uses ASAGI, and lets it read a grid
+function( add_consumer_test name )
+	add_test( NAME ${name} COMMAND ${CMAKE_CTEST_COMMAND}
+		--build-and-test ${CMAKE_CURRENT_SOURCE_DIR}/consumer ${CMAKE_CURRENT_BINARY_DIR}/${name}
+		--build-generator ${CMAKE_GENERATOR}
+		--build-options -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} ${ARGN}
+		--test-command consumer ${CMAKE_CURRENT_BINARY_DIR}/${gridFile} )
+	set_tests_properties( ${name} PROPERTIES DEPENDS prepare )
+endfunction( add_consumer_test )
+
+# The name of the grid file is a string in the header
+file( STRINGS testdefines.h gridFile REGEX "define NC_2D " )
+string( REGEX REPLACE ".*\"(.*)\".*" "\\1" gridFile "${gridFile}" )
+string( REPLACE ";" "\\;" prefixPath "${CMAKE_PREFIX_PATH}" )
+
+add_consumer_test( PartOfProject "-DCMAKE_PREFIX_PATH=${prefixPath}"
+	-DCONSUMER_ASAGI_SOURCES=${PROJECT_SOURCE_DIR} -DFORTRAN_SUPPORT=OFF
+	-DNOMPI=${NOMPI} -DMPI3=${MPI3} -DNONUMA=${NONUMA} -DNETCDF=${NETCDF} -DHDF5=${HDF5} )
+
+if( ASAGI_INSTALL )
+	add_test( NAME Install COMMAND ${CMAKE_COMMAND}
+		-DCMAKE_INSTALL_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/installed
+		-P ${PROJECT_BINARY_DIR}/cmake_install.cmake )
+	add_consumer_test( Installed
+		"-DCMAKE_PREFIX_PATH=${CMAKE_CURRENT_BINARY_DIR}/installed\\;${prefixPath}" )
+	set_property( TEST Installed APPEND PROPERTY DEPENDS Install )
+endif( ASAGI_INSTALL )

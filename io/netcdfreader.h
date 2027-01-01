@@ -29,19 +29,16 @@
 #undef MPI_INCLUDED_NETCDF
 #endif // MPI_INCLUDED_NETCDF
 
-#include "threads/mutex.h"
+#include "reader.h"
 
-/**
- * @brief Classes for read/writing files
- *
- * @todo Test if we can do better than netCDFs varm
- */
 namespace io {
 
 /**
  * Provides access to <b>one</b> grid in a netCDF file
+ *
+ * @todo Test if we can do better than netCDFs varm
  */
-class NetCdfReader {
+class NetCdfReader : public Reader {
   private:
   /** The name of the netcdf file */
   std::string m_filename;
@@ -61,20 +58,17 @@ class NetCdfReader {
   /** Number of dimension in the netCDF file */
   int m_dimensions;
 
-  /** The name of the dimensions in the netCDF file */
-  std::string* m_names;
-
   /** The size of the dimensions in the netCDF file */
   size_t* m_size;
 
-  // Must be declared before the functions
-  static threads::Mutex netcdfLock;
+  /** The coordinates of the cells in each dimension, empty if the file has none */
+  std::vector<double> m_coordinates[MAX_DIMENSIONS];
 
   public:
   NetCdfReader(const char* filename, int rank);
-  virtual ~NetCdfReader();
+  ~NetCdfReader() override;
 
-  asagi::Grid::Error open(const char* varname = "z");
+  asagi::Grid::Error open(const char* varname) override;
 
   /**
    * @return <code>True</code> if the netcdf file is opened,
@@ -85,72 +79,61 @@ class NetCdfReader {
   /**
    * @return The number of dimensions
    */
-  unsigned int dimensions() const { return m_dimensions; }
+  unsigned int dimensions() const override { return m_dimensions; }
 
   /**
    * @return The size of the grid in i-th direction
    */
-  unsigned long getSize(int i) const {
+  unsigned long getSize(int i) const override {
     if (i >= m_dimensions)
       return 1;
     return m_size[i];
   }
 
+  const std::vector<double>& getCoordinates(int i) const override { return m_coordinates[i]; }
+
   /**
-   * @return The offset of the grid in i-th direction
+   * @return The size of one cell in bytes
    */
-  double getOffset(int i) const {
-    if (i >= m_dimensions)
-      return 0;
+  unsigned int getVarSize() const override { return m_varSize; }
 
-    std::lock_guard<threads::Mutex> lock(netcdfLock);
-    int x;
-    if (nc_inq_varid(m_file, m_names[i].c_str(), &x) != NC_NOERR)
-      return 0;
-
-    double result;
-    size_t index = 0;
-    nc_get_var1_double(m_file, x, &index, &result);
-    return result;
+  protected:
+  void readBlock(ValueType type, void* block, const size_t* offset, const size_t* size) override {
+    switch (type) {
+    case ValueType::UnsignedChar:
+      readAs<unsigned char>(block, offset, size);
+      break;
+    case ValueType::Int:
+      readAs<int>(block, offset, size);
+      break;
+    case ValueType::Long:
+      readAs<long>(block, offset, size);
+      break;
+    case ValueType::Float:
+      readAs<float>(block, offset, size);
+      break;
+    case ValueType::Double:
+      readAs<double>(block, offset, size);
+      break;
+    case ValueType::Raw:
+      readAs<void>(block, offset, size);
+      break;
+    }
   }
 
+  private:
   /**
-   * @return The scaling (the real distance between two cells)
-   *  in i-th direction
+   * Reads the coordinates of a dimension from its coordinate variable
    */
-  double getScaling(int i) const {
-    if (i >= m_dimensions)
-      return 0.;
-
-    unsigned long size = getSize(i);
-    if (size == 1)
-      return std::numeric_limits<double>::infinity();
-
-    std::lock_guard<threads::Mutex> lock(netcdfLock);
-    int x;
-    if (nc_inq_varid(m_file, m_names[i].c_str(), &x) != NC_NOERR)
-      return 1;
-
-    double first, last;
-    size_t index = 0;
-    nc_get_var1_double(m_file, x, &index, &first);
-    index = size - 1;
-    nc_get_var1_double(m_file, x, &index, &last);
-
-    return (last - first) / (size - 1);
-  }
+  void readCoordinates(unsigned int dim, int dimId, const char* name);
 
   /**
-   * \brief Reads a block of cells from the netcdf file. The type is converted
-   *  to T.
+   * Reads a block of cells, converted to T
    *
-   * @param block The buffer where the values are written to
-   * @param offset Offset of the block (at least {@link dimensions() values}
-   *  values)
-   * @param size Size of the block (at least {@link dimensions()} values)
+   * @see Reader::getBlock
    */
   template <typename T>
-  void getBlock(void* block, const size_t* offset, const size_t* size) {
+  void readAs(void* block, const size_t* offset, const size_t* size) {
     // Make sure we do not read more than the available data
     // in each dimension
     size_t actSize[MAX_DIMENSIONS];
@@ -167,16 +150,10 @@ class NetCdfReader {
     for (int i = m_dimensions - 2; i >= 0; i--)
       imap[i] = imap[i + 1] * size[i + 1];
 
-    std::lock_guard<threads::Mutex> lock(netcdfLock);
+    std::lock_guard<threads::Mutex> lock(libraryLock);
     getVar(offset, actSize, size, imap, static_cast<T*>(block));
   }
 
-  /**
-   * @return The size of one cell in bytes
-   */
-  unsigned int getVarSize() const { return m_varSize; }
-
-  private:
   /**
    * Reads a hyperslab from the netCDF file
    *
